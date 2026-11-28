@@ -49,6 +49,36 @@ CREATE TABLE IF NOT EXISTS workshop_count (
     PRIMARY KEY (month, workshop_id)
 );
 
+-- 工班 × 道岔的合巡关系：某工班在该道岔上有多少笔 ACTIVE 巡检。
+-- 分摊只看“有没有”，同班多笔只占一份；ref_count 用于撤回时判断最后一份。
+CREATE TABLE IF NOT EXISTS switch_team (
+    month       TEXT NOT NULL,
+    workshop_id INTEGER NOT NULL REFERENCES workshop(id),
+    switch_no   TEXT NOT NULL,
+    team_id     INTEGER NOT NULL REFERENCES team(id),
+    ref_count   INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (month, workshop_id, switch_no, team_id)
+);
+CREATE INDEX IF NOT EXISTS idx_switch_team_team
+    ON switch_team(month, team_id);
+
+-- 各车间工班的月折算台数（预计算）。
+-- share_* 是精确的“合计份额”，用分数保存，避免浮点误差。
+-- floor_* 是向下截到 0.01 台的结果，allocated_* 是补齐余量后的最终值。
+-- remainder_* 是截断后的小数余量（以百分之一台为单位）。
+CREATE TABLE IF NOT EXISTS team_allocation (
+    month                 TEXT NOT NULL,
+    workshop_id           INTEGER NOT NULL REFERENCES workshop(id),
+    team_id               INTEGER NOT NULL REFERENCES team(id),
+    share_num             INTEGER NOT NULL DEFAULT 0,
+    share_den             INTEGER NOT NULL DEFAULT 1,
+    floor_hundredths      INTEGER NOT NULL DEFAULT 0,
+    allocated_hundredths  INTEGER NOT NULL DEFAULT 0,
+    remainder_num         INTEGER NOT NULL DEFAULT 0,
+    remainder_den         INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY (month, workshop_id, team_id)
+);
+
 -- 巡检改动流水：每笔改动与“当时归属下”的台数快照一起入账
 CREATE TABLE IF NOT EXISTS inspection_ledger (
     seq                  INTEGER PRIMARY KEY AUTOINCREMENT,

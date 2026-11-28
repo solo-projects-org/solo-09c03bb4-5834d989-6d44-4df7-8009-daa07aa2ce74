@@ -152,6 +152,38 @@ def create_app() -> Flask:
         flash(f"划转单 {transfer_id} 已取消，归属与台数均未变化。", "warn")
         return redirect(url_for("index"))
 
+    @app.route("/allocations")
+    def allocations():
+        conn = get_conn()
+        workshops = [
+            dict(r) for r in conn.execute(
+                "SELECT id, name FROM workshop ORDER BY id"
+            ).fetchall()
+        ]
+        raw_ws = request.args.get("workshop_id", "").strip()
+        try:
+            workshop_id = int(raw_ws) if raw_ws else (
+                int(workshops[0]["id"]) if workshops else 0
+            )
+        except ValueError:
+            workshop_id = int(workshops[0]["id"]) if workshops else 0
+
+        data = None
+        if workshop_id:
+            try:
+                data = services.allocation_view(
+                    conn, app.config["MONTH"], workshop_id
+                )
+            except ValueError as exc:
+                flash(f"查询失败：{exc}", "error")
+        return render_template(
+            "allocations.html",
+            d=data,
+            workshops=workshops,
+            selected_workshop_id=workshop_id,
+            month=app.config["MONTH"],
+        )
+
     @app.route("/healthz")
     def healthz():
         return {"status": "ok", "month": app.config["MONTH"]}
@@ -160,5 +192,6 @@ def create_app() -> Flask:
         conn = get_conn()
         dbmod.init_db(conn)
         seed_if_empty(conn, app.config["MONTH"])
+        services.ensure_derived_data(conn, app.config["MONTH"])
 
     return app

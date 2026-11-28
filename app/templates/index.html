@@ -10,6 +10,7 @@
 <header>
   <h1>道岔巡检供数台</h1>
   <p class="sub">统计月份 <b>{{ d.month }}</b> · 流水水位 seq=<b>{{ d.seq }}</b> · 同一道岔跨工班只算一台</p>
+  <p class="sub"><a href="{{ url_for('allocations') }}">查看各班本月折算台数 →</a></p>
 </header>
 
 {% with messages = get_flashed_messages(with_categories=true) %}

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>各班折算台数 · {{ month }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <h1>各班本月折算台数</h1>
+  <p class="sub">
+    统计月份 <b>{{ month }}</b> · 同一道岔由多个工班合巡时，每台在参与工班间均分；
+    同班多笔只占一份
+  </p>
+  <p class="sub"><a href="{{ url_for('index') }}">← 回到巡检台账</a></p>
+</header>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+  {% if messages %}
+    <section class="flashes">
+      {% for category, msg in messages %}
+        <div class="flash {{ category }}">{{ msg }}</div>
+      {% endfor %}
+    </section>
+  {% endif %}
+{% endwith %}
+
+<section class="grid">
+  <div class="card span3">
+    <h2>选择车间</h2>
+    <form method="get" action="{{ url_for('allocations') }}" class="inline">
+      <label>车间
+        <select name="workshop_id" required>
+          {% for w in workshops %}
+            <option value="{{ w.id }}" {% if w.id == selected_workshop_id %}selected{% endif %}>
+              {{ w.name }}
+            </option>
+          {% endfor %}
+        </select>
+      </label>
+      <button type="submit">查询折算台数</button>
+    </form>
+    <p class="hint">
+      读数取自 team_allocation 预计算表；查询不读巡检明细，也不重算整月分摊。
+    </p>
+  </div>
+
+  {% if d %}
+  <div class="card span3">
+    <h2>{{ d.workshop_name }} · {{ d.month }} 折算台数</h2>
+    <p class="sub">
+      车间去重台数 <b class="big">{{ d.distinct_switches }}</b> 台 ·
+      各班分摊合计 <b>{{ d.allocated_sum_display }}</b> 台
+      {% if d.allocated_sum_hundredths == d.distinct_switches * 100 %}
+        <span class="status BOOKED">合计相符</span>
+      {% else %}
+        <span class="status FAILED">合计不符</span>
+      {% endif %}
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>工班</th>
+          <th>参与合巡道岔数</th>
+          <th>精确份额（台）</th>
+          <th>向下截到百分之一台</th>
+          <th>小数余量</th>
+          <th>补余后折算台数</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for t in d.teams %}
+        <tr>
+          <td>{{ t.team_name }}</td>
+          <td class="num">{{ t.switches }}</td>
+          <td class="num">{{ t.share_display }}</td>
+          <td class="num">{{ t.floor_display }}</td>
+          <td class="num">{{ t.remainder_display }}</td>
+          <td class="num big">{{ t.allocated_display }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="muted">该车间暂无工班</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    <p class="hint">
+      规则：每台由有有效巡检的工班均分（同班多笔只占一份）→ 按班合计后向下截到
+      0.01 台 → 余下的 0.01 台按小数余量从大到小逐班补 1，余量相同按工班编号升序。
+    </p>
+  </div>
+  {% endif %}
+</section>
+
+<footer>
+  <p class="hint">数据保存在 SQLite（INSPECTION_DB），统计月份由环境变量 INSPECTION_MONTH 或系统日期决定。</p>
+</footer>
+</body>
+</html>
